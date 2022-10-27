@@ -141,3 +141,37 @@ Then in our client we need to init the renderer and run the renderer:
     }
 ```
 Running this code should open a window with your requested dimensions and tickrate.
+
+# Handling Input
+
+Next let's get rid of that placeholder InputHandler in our scene and make our own.
+Start by creating a new class that extends InputHandler, we will start with a simple keybind to close the window when we press escape.
+we first need to create fields for the keys we want to listen to, then initialize them with keys.
+```java
+public class GameInputHandler extends InputHandler {
+
+    public static KeyBind CLOSE;
+
+    @Override
+    public void init(Window window) {
+        super.init(window);
+
+        CLOSE = new KeyBind(GLFW_KEY_ESCAPE, KeyBind.ANY, GLFW_RELEASE, KeyBind.NONE);
+    }
+}
+```
+Then in the ``processInput`` method we will do things with that input every frame, to close the window we will use the following code:
+```java
+    @Override
+    public void processInput(KeyBind keyBind) {
+        if (CLOSE.isKeyPressed()) {
+            keyBind.getWindow().queueClose();
+        }
+    }
+```
+Now all you need to do is swap out input handlers in your scene constructor and you'll have a working keybind!
+```java
+    public GameScene() {
+        super(new FirstPersonCamera(60, 0.1f, 6000f), new GameInputHandler());
+    }
+```
