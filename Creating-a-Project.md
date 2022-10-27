@@ -163,6 +163,7 @@ First override the init method in renderer and add the following to it:
     @Override
     public void init() {
         super.init();
+        getRenderer.setVysnc(true);
         
         //Register scene
         getSceneHandler().addScene("game_scene", new GameScene());
@@ -231,3 +232,154 @@ Now all you need to do is swap out input handlers in your scene constructor and 
         super(new FirstPersonCamera(60, 0.1f, 6000f), new GameInputHandler());
     }
 ```
+
+# Resources
+
+before we can draw things to the screen we need to be able to load resources like shader files from our app for the engine to pass on to the gpu. the resources system in TVE is very simple with lots of notes taken from minecraft's system for resourcepacks using idenifiers and extended to paths. This is when that ID you created at the begining of this guide comes in handy, this is your resource identifier, so you can differentiate your resourses from tve's or possibly mods in the future of your games.
+
+The first thing we need to do is define the resource paths somewhere, there are a variety of resources you may want to loat at any given time, so we recommend a separate class to just store a few final fields. That is what we will do in this guide. For now we only need to load shaders, so we will only have one field.
+
+```java
+public class GameResourceHandler {
+
+    public static final ResourceManager SHADER = new ClassLoaderResourceManager(ClassLoader.getSystemClassLoader(), "assets", "shaders");
+
+}
+```
+This will be more useful in the future, but for now just trust us, and we will move on to drawing objects with shaders!
+
+# Drawing an Object
+
+The next big step to making a game is actually rendering stuff, so let's do that. Note that TVE does not handle all your shaders for you, we do give a lot of extra functionality to shaders like importing other shaders into your own with a resource handler and we also provide a few shader utility files that you may find useful.
+
+First we need to create 2 shaders, a vertex shader and a fragment shader for our renderer to use to draw to the screen, let's do that.
+A few things to consider when seting up your resources, your ID, your path prefix, and your resource root. The expected format is going to be as follows: ``/src/main/resources/prefix/id/[path]`` so in our case we need to create shaders in the ``/src/main/resources/assets/pong/shaders`` as defined by our ResourceManager that we just defined.
+
+in there let's create a ``default.vert`` file and a ``default.frag`` file to use for our shaders. For the sake of this guide we will use some premade shaders that have logic for materials, and can do some diffuse shading on objects. Copy paste the following code into your projects:
+
+default.vert
+```glsl
+#version 330
+layout (location = 0) in vec3 inPosition;
+layout (location = 1) in vec2 inTextureCoord;
+layout (location = 2) in vec3 vertexNormal;
+
+out vec2 vertTextureCoord;
+out vec3 vertVertexNormal;
+out vec3 vertVertexPosition;
+
+uniform mat4 projectionMatrix;
+uniform mat4 modelViewMatrix;
+uniform mat4 normalTransformationMatrix;
+
+void main() {
+    vec4 modelViewPosition = modelViewMatrix * vec4(inPosition, 1.0);
+    gl_Position = projectionMatrix * modelViewPosition;
+    vertTextureCoord = inTextureCoord;
+    vertVertexNormal = (normalTransformationMatrix * vec4(vertexNormal, 0.0)).xyz;
+    vertVertexPosition = inPosition.xyz;
+}
+```
+default.frag
+```glsl
+#version 330 core
+
+#include "terminalvelocitycabbage:materials.frag";
+#include "terminalvelocitycabbage:lights_base.frag";
+#include "terminalvelocitycabbage:directional_lights.frag";
+
+in vec2 vertTextureCoord;
+in vec3 vertVertexNormal;
+in vec3 vertVertexPosition;
+
+out vec4 fragColor;
+
+uniform DirectionalLight directionalLight;
+
+void main() {
+    setupReflectivity(material, vertTextureCoord);
+    setupColors(material, vertTextureCoord);
+    //the color of the fragment multiplied by the ambient light
+    vec4 color = materialAmbientColor * vec4(ambientLight, 1);
+    color += calcDirectionalLight(directionalLight, vertVertexPosition, vertVertexNormal);
+    fragColor = color;
+}
+```
+
+Next we need to create a shader program and build those into sendable code to the gpu. We will do this in the init method of our renderer.
+Before we load the scene we need to call the following lines of code:
+```java
+        //Setup Shaders
+        shaderHandler
+                .newProgram("default")
+                .queueShader(Shader.Type.VERTEX, GameResourceHandler.SHADER, new Identifier(MultiplayerPongClient.ID, "default.vert"))
+                .queueShader(Shader.Type.FRAGMENT, GameResourceHandler.SHADER, new Identifier(MultiplayerPongClient.ID, "default.frag"))
+                .build();
+```
+TVE provides some utilities for making this easier when you're registering a default shader program like this, since the files and program are the same name we can replace the above code with a single method call:
+```java
+        //Setup Shaders
+        shaderHandler.newProgram("default").queueDefaultShaders(SHADER, MultiplayerPongClient.ID).build();
+```
+Now we need to set those shaders up. Firstly since we have a directional light in our shaders we need an object to supply that information. Let's create a sun in our scene:
+```java
+    @Override
+    public void init(Window window) {
+        super.init(window);
+
+        objectHandler.add("sun", new DirectionalLight(new Vector3f(-0.68f, 0.55f, 0.42f), new Vector4f(1, 1, 0.5f, 1), 0.3f));
+    }
+```
+As you can see adding an object to the scene is very simple, we just need to give it a unique name and pass an object. In this case a "DirectionalLight" which takes in a direction, a color, and an intensity.
+
+Now to pass all the information the shader needs to the shader we can just create a method in our rederer class to setup the shaders.
+A function like this will work:
+```java
+    private void setupShader(Camera camera, ShaderProgram shaderProgram) {
+        //Camera
+        shaderProgram.setUniform("projectionMatrix", camera.getProjectionMatrix());
+        //Lighting
+        shaderProgram.setUniform("ambientLight", 0.3f, 0.3f, 0.3f);
+        shaderProgram.setUniform("specularPower", 10.0f); //Reflected light intensity
+        shaderProgram.setUniform("directionalLight", sceneHandler.getActiveScene().objectHandler.getObject("sun"));
+    }
+```
+Next we need a method to render the game objects that we will be adding to the scene soon. This method will need to enable the shader program that we created, setup the static unforms with the previous method, then for each object in our scene update it's transforms and render it.
+A super simple example is as follows:
+```java
+    private void renderGameObjects(Camera camera, ShaderProgram shaderProgram) {
+
+        shaderProgram.enable();
+        setupShader(camera, shaderProgram);
+
+        //Draw whatever changes were pushed
+        for (ModeledGameObject gameObject : sceneHandler.getActiveScene().getObjectsOfType(ModeledGameObject.class)) {
+
+            gameObject.update();
+
+            shaderProgram.setUniform("modelViewMatrix", gameObject.getModelViewMatrix(camera.getViewMatrix()));
+            shaderProgram.setUniform("normalTransformationMatrix", gameObject.getTransformationMatrix());
+            shaderProgram.setUniform("material", gameObject.getModel().getMaterial());
+
+            gameObject.render();
+        }
+
+        shaderProgram.disable();
+    }
+```
+next we just need to tell the renderer to render those things in our loop method
+```java
+    @Override
+    public void loop() {
+        super.loop();
+        renderGameObjects(getSceneHandler().getActiveScene().getCamera(), shaderHandler.getShader("default"));
+        push();
+    }
+```
+Now we just need to give it something to render. How about a cube?
+In our init method of the scene we can add the folowing:
+```java
+objectHandler.add("cube", new Cube(new Vector3f(0f, 0f, -3f), new Vector4f(1, 0, 0, 1), 1f)).bind();
+```
+Note that since this game object has a model we need to call ``.bind()`` on it so that the engine can setup the data for upload.
+Run this and you should see a red square on your screen, we promise it's a cube, the perspective just doesn't show the sides.
