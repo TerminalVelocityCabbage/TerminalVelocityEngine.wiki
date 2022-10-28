@@ -222,7 +222,7 @@ Then in the ``processInput`` method we will do things with that input every fram
     @Override
     public void processInput(KeyBind keyBind) {
         if (CLOSE.isKeyPressed()) {
-            keyBind.getWindow().queueClose();
+            Renderer.getWindow().queueClose();
         }
     }
 ```
