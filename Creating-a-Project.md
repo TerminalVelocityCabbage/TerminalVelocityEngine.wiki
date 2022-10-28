@@ -383,3 +383,48 @@ objectHandler.add("cube", new Cube(new Vector3f(0f, 0f, -3f), new Vector4f(1, 0,
 ```
 Note that since this game object has a model we need to call ``.bind()`` on it so that the engine can setup the data for upload.
 Run this and you should see a red square on your screen, we promise it's a cube, the perspective just doesn't show the sides.
+
+# Moving around the scene
+
+Looking at a cube from the same place for hours is great and all, but think of all the possibilities for viewing pleasure if we could move around and pick any place to look at it from. Let's implement that.
+
+TVE supplies a few default input handlers in addition to the cameras. To get started we need to tie our inputs to the camera, since we are already using the ``FirstPersonCamera`` we can just as easily use the ``FirstPersonInputHandler``, let's change our ``GameInputHandler`` class to exrtend that first person class instead:
+```java
+public class GameInputHandler extends FirstPersonInputHandler {
+...
+}
+```
+This doesn't quite cut it yet though, we need to pass our inputs to the camera, luckily that is just as easy as a single method call, in our renderer loop method, we can just rearrange some code and add a ``camera.update(...)`` call to it.
+
+The other thing that we need to do though is clear the previous frame and reset it back to the way it was before. That'll be just a few gl calls, we will add those in the snippet below. In the future this will have a nice api.
+```java
+    @Override
+    public void loop() {
+        super.loop();
+
+        //Setup the frame for drawing
+        glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        //This is just a good measure to take since likely in the future you will have more than one scene
+        if (sceneHandler.getActiveScene() instanceof GameScene scene) {
+            
+            //Get the input handler and the camera from the scene
+            FirstPersonInputHandler inputHandler = (FirstPersonInputHandler) scene.getInputHandler();
+            FirstPersonCamera camera = ((FirstPersonCamera) scene.getCamera());
+
+            //Update the camera with events from the input handler
+            camera.update(inputHandler, getDeltaTimeInMillis());
+            
+            //Render the scene
+            renderGameObjects(getSceneHandler().getActiveScene().getCamera(), shaderHandler.getShader("default"));
+            
+            //Reset the input handler
+            inputHandler.resetDeltas();
+        }
+        push();
+    }
+```
+As you can see not that much has changed, we just are now testing that we are using the ``GameScene``, creating variables to store the ``camera`` and ``inputHandler`` and we are now calling that update method on the camera. Then at the end we just set the inputs back to 0 and we're ready for the next frame
