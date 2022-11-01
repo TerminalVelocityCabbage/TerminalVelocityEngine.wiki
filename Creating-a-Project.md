@@ -90,9 +90,9 @@ First create a renderer class and extend ``Renderer``
 ```java
 import com.terminalvelocitycabbage.engine.client.renderer.Renderer;
 
-public class MultiplayerPongRenderer extends Renderer {
+public class GameRenderer extends Renderer {
 
-    public MultiplayerPongRenderer(int width, int height, String title, float tickRate, boolean debugMode) {
+    public GameRenderer(int width, int height, String title, float tickRate, boolean debugMode) {
         super(width, height, title, tickRate, debugMode);
     }
     
@@ -101,16 +101,16 @@ public class MultiplayerPongRenderer extends Renderer {
 
 Next in your main class extend the ``ClientBase`` class and define an ID for your project for use all over your project. You should have something that looks like this:
 ```java
-public class MultiplayerPongClient extends ClientBase {
+public class GameClient extends ClientBase {
 
     public static final String ID = "pong";
 
-    public MultiplayerPongClient() {
-        super(new Logger(ID), new MultiplayerPongRenderer(1900, 1000, "Pong Client", 60, false));
+    public GameClient() {
+        super(new Logger(ID), new GameRenderer(1900, 1000, "Pong Client", 60, false));
     }
 
     public static void main(String[] args) {
-        new MultiplayerPongClient();
+        new GameClient();
     }
 }
 ```
@@ -122,8 +122,8 @@ First you need to assign the client context to the class you just created and in
 
 You can see that the renderer we are passing in a `width`, `height`, `windowTitle`, `tickrate`, and `debugMode` parameter. these are generally self explanatory, except tickRate just controls the number of updates per second that the game requests updates for.
 ```java
-    public MultiplayerPongClient() {
-        super(new Logger(ID), new MultiplayerPongRenderer(1900, 1000, "Pong Client", 60, false));
+    public GameClient() {
+        super(new Logger(ID), new GameRenderer(1900, 1000, "Pong Client", 60, false));
 
         //assign client context to this class
         instance = this;
@@ -312,8 +312,8 @@ Before we load the scene we need to call the following lines of code:
         //Setup Shaders
         shaderHandler
                 .newProgram("default")
-                .queueShader(Shader.Type.VERTEX, GameResourceHandler.SHADER, new Identifier(MultiplayerPongClient.ID, "default.vert"))
-                .queueShader(Shader.Type.FRAGMENT, GameResourceHandler.SHADER, new Identifier(MultiplayerPongClient.ID, "default.frag"))
+                .queueShader(Shader.Type.VERTEX, GameResourceHandler.SHADER, new Identifier(Client.ID, "default.vert"))
+                .queueShader(Shader.Type.FRAGMENT, GameResourceHandler.SHADER, new Identifier(Client.ID, "default.frag"))
                 .build();
 ```
 TVE provides some utilities for making this easier when you're registering a default shader program like this, since the files and program are the same name we can replace the above code with a single method call:
@@ -379,7 +379,7 @@ next we just need to tell the renderer to render those things in our loop method
 Now we just need to give it something to render. How about a cube?
 In our init method of the scene we can add the folowing:
 ```java
-objectHandler.add("cube", new Cube(new Vector3f(0f, 0f, -3f), new Vector4f(1, 0, 0, 1), 1f)).bind();
+objectHandler.add("cube", new Cube(new Vector3f(0f, 0f, -3f), new Vector4f(1, 0, 0, 1), 10f)).bind();
 ```
 Note that since this game object has a model we need to call ``.bind()`` on it so that the engine can setup the data for upload.
 Run this and you should see a red square on your screen, we promise it's a cube, the perspective just doesn't show the sides.
@@ -427,4 +427,7 @@ The other thing that we need to do though is clear the previous frame and reset 
         push();
     }
 ```
-As you can see not that much has changed, we just are now testing that we are using the ``GameScene``, creating variables to store the ``camera`` and ``inputHandler`` and we are now calling that update method on the camera. Then at the end we just set the inputs back to 0 and we're ready for the next frame
+As you can see not that much has changed, we just are now testing that we are using the ``GameScene``, creating variables to store the ``camera`` and ``inputHandler`` and we are now calling that update method on the camera. Then at the end we just set the inputs back to 0 and we're ready for the next frame.
+
+That's using the First person camera all done! now if you run the game you can move around with WASD and (while holding right-click) look around!
+
