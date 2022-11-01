@@ -103,10 +103,10 @@ Next in your main class extend the ``ClientBase`` class and define an ID for you
 ```java
 public class GameClient extends ClientBase {
 
-    public static final String ID = "pong";
+    public static final String ID = "example";
 
     public GameClient() {
-        super(new Logger(ID), new GameRenderer(1900, 1000, "Pong Client", 60, false));
+        super(new Logger(ID), new GameRenderer(1900, 1000, "Game Client", 60, false));
     }
 
     public static void main(String[] args) {
@@ -123,7 +123,7 @@ First you need to assign the client context to the class you just created and in
 You can see that the renderer we are passing in a `width`, `height`, `windowTitle`, `tickrate`, and `debugMode` parameter. these are generally self explanatory, except tickRate just controls the number of updates per second that the game requests updates for.
 ```java
     public GameClient() {
-        super(new Logger(ID), new GameRenderer(1900, 1000, "Pong Client", 60, false));
+        super(new Logger(ID), new GameRenderer(1900, 1000, "Game Client", 60, false));
 
         //assign client context to this class
         instance = this;
@@ -253,7 +253,7 @@ This will be more useful in the future, but for now just trust us, and we will m
 The next big step to making a game is actually rendering stuff, so let's do that. Note that TVE does not handle all your shaders for you, we do give a lot of extra functionality to shaders like importing other shaders into your own with a resource handler and we also provide a few shader utility files that you may find useful.
 
 First we need to create 2 shaders, a vertex shader and a fragment shader for our renderer to use to draw to the screen, let's do that.
-A few things to consider when seting up your resources, your ID, your path prefix, and your resource root. The expected format is going to be as follows: ``/src/main/resources/prefix/id/[path]`` so in our case we need to create shaders in the ``/src/main/resources/assets/pong/shaders`` as defined by our ResourceManager that we just defined.
+A few things to consider when seting up your resources, your ID, your path prefix, and your resource root. The expected format is going to be as follows: ``/src/main/resources/prefix/id/[path]`` so in our case we need to create shaders in the ``/src/main/resources/assets/example/shaders`` as defined by our ResourceManager that we just defined.
 
 in there let's create a ``default.vert`` file and a ``default.frag`` file to use for our shaders. For the sake of this guide we will use some premade shaders that have logic for materials, and can do some diffuse shading on objects. Copy paste the following code into your projects:
 
@@ -319,7 +319,7 @@ Before we load the scene we need to call the following lines of code:
 TVE provides some utilities for making this easier when you're registering a default shader program like this, since the files and program are the same name we can replace the above code with a single method call:
 ```java
         //Setup Shaders
-        shaderHandler.newProgram("default").queueDefaultShaders(SHADER, MultiplayerPongClient.ID).build();
+        shaderHandler.newProgram("default").queueDefaultShaders(SHADER, GameClient.ID).build();
 ```
 Now we need to set those shaders up. Firstly since we have a directional light in our shaders we need an object to supply that information. Let's create a sun in our scene:
 ```java
